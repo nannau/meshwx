@@ -7,4 +7,3 @@ const base=new Uint8Array(W*H*3),edge=new Uint8Array(W*H);
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=y*W+x,l=isLand(x,y);base.set(l?LAND:SEA,k*3);edge[k]=l&&((x&&!isLand(x-1,y))||(x<W-1&&!isLand(x+1,y))||(y&&!isLand(x,y-1))||(y<H-1&&!isLand(x,y+1)))?1:0}
 const hm=m=>new Date(m*60000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(':00','');
 const day=m=>{const d=new Date(m*60000),t=new Date(),n=Math.abs(d-t)/864e5;return d.toDateString()===t.toDateString()?'':d.toLocaleDateString([],n<3?{weekday:'short'}:{month:'short',day:'numeric'})+' '};
-async function copy(t,b){try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents(b.parentNode.querySelector('code'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected, now copy it'}setTimeout(()=>b.textContent='Copy',1800)}

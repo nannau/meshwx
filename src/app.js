@@ -3,7 +3,7 @@
 const VARS=@@VARS@@,OUTLINE='@@COAST@@';
 const $=i=>document.getElementById(i),W=192,H=144,KMX=1.072,KMY=1.081;
 @@MAP@@
-let all=[],defs={},pos=0,timer=null,shown=null,layer=1;
+let all=[],defs={},pos=0,timer=null,layer=1;
 const now=()=>Math.floor(Date.now()/60000),clean=s=>s.toLowerCase().slice(0,12);
 const FALLBACK=[[0,98,80,165],[.25,68,120,175],[.5,70,155,130],[.75,165,160,75],[1,175,90,65]];
 // what we know about a variable; one we've never heard of still draws, just without a name
@@ -61,7 +61,10 @@ function strip(){const L=slots(),n=now(),c=slotNow(layer),V=info(layer),a=of(lay
     const past=f&&!s.d&&isOld(f),cur=!s.d&&s.t===c,ago=Math.round((n-s.t)/10)*10;b.className=[s.d?'guess':'',past?'past':'',cur?'now':'',f&&popped.has(f)&&!s.d?'new':''].join(' ').trim();
     l.textContent=recent?(s.d?'+'+s.d:ago>0?'-'+ago:'now'):cur?'now':short(s.t);b.append(i,l);if(f)b.setAttribute('aria-pressed',s.i===pos);
     b.setAttribute('aria-label',`${day(s.t)}${hm(s.t)}, ${!f?'no map':s.d?'guess':!full(f)?'some pieces missing':past?'old map':'map ready'}`);
-    b.onclick=()=>{stop();if(f){pos=s.i;draw();$('blocks').querySelector('[aria-pressed=true]')?.focus()}else $('msg').textContent=radar?'No radar for that time.':`Not loaded. Ask the bot: map ${V.key}`};return b}));popped.clear();}
+    b.onclick=()=>{stop();if(f){pos=s.i;draw();$('blocks').querySelector('[aria-pressed=true]')?.focus()}else $('msg').textContent=radar?'No radar for that time.':`Not loaded. Ask the bot: map ${V.key}`};return b}));popped.clear();
+  // with many boxes, leave out labels that would touch; the one for now always stays
+  const T=[...$('blocks').querySelectorAll('span')],R=T.map(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()}),keep=[],hit=i=>keep.some(k=>R[i].left<R[k].right+2&&R[i].right>R[k].left-2),first=T.findIndex(e=>/now/i.test(e.textContent));
+  for(const i of[first,...T.keys()])if(i>=0&&!keep.includes(i)){if(hit(i))T[i].style.visibility='hidden';else keep.push(i)}}
 const small=document.createElement('canvas');small.width=W;small.height=H;
 // Arrows are drawn in dots half the size of the map's, so all 16 directions keep a clean head and a straight shaft.
 const arrows={};
@@ -101,7 +104,7 @@ function draw(){tabs();const S=steps(),c0=small.getContext('2d'),im=c0.createIma
   $('src').textContent=!f||s[1]||seen(f)?'':`${NAMED[f.m]?NAMED[f.m]+' forecast, ':''}${ra>1080&&!old?'newer one due':`made ${away(run-now())}`}`;
   for(const e of['map','bar'])$(e).classList.toggle('stale',!!old);$('oldbar').hidden=!old;
   $('oldbar').textContent=!old?'':dead?'Old map. Paste a new code.':'This time has passed.';
-  strip();status();if(!timer)codesFor(f)}
+  strip();status()}
 // --- plain words
 const DIR=['north','north','northeast','east','east','east','southeast','south','south','south','southwest','west','west','west','northwest','north'];
 const wet=x=>x<.1?'dry':x<2.5?'light rain':x<7.5?'moderate rain':'heavy rain';
@@ -118,21 +121,10 @@ function popup(){const r=spot&&readAt(spot[0],spot[1]);me.hidden=pop.hidden=!r;$
   pop.style.transform=`translate(${X>W*.55?'calc(-100% - 11px)':'11px'},${Y<H*.3?'-6px':'calc(-100% + 6px)'})`;
   pop.replaceChildren(...r.map((t,i)=>{const e=document.createElement(i?'small':'b');e.textContent=t;return e}))}
 function goTo(x,y){spot=x===null?null:[clamp(x,1,W-1),clamp(y,1,H-1)];popup();try{localStorage.setItem('wx4spot',JSON.stringify(spot))}catch(e){}}
-// Codes to pass on. Maps that came as codes are passed on as the very same codes; downloaded ones are packed here.
-function shareCodes(f){if(f.codes.length)return[f.codes,f.span];
-  const l=f.L[seen(f)?0:6],a=of(f.v).filter(q=>!q.codes.length&&q.lead!==undefined&&(seen(f)?q.min<=f.min:q.min>=f.min)),S=(seen(f)?a.slice(-7):a.slice(0,9));if(!l)return null;
-  const pack=(L,g)=>{const k=seen(f)?APART[g]:1,nx=GRIDS[seen(f)?0:6][0],o=(q,n)=>{const z=q.L[seen(f)?0:6];return z[n]&&thin(z[n],nx,k)};return encode({v:f.v,min:L[0].min,every:f.every,lead:L[0].lead,g,move:L[L.length-1].move,idx:L.map(q=>o(q,'idx')),dir:l.dir&&L.map(q=>o(q,'dir'))},seen(f)?6:8)};
-  for(const g of seen(f)?[0,1]:[6]){const m=pack(S,g);if(m)return[m,[S[0].min,S[S.length-1].min,S.length]];if(seen(f)){const o=pack([f],g);if(o)return[o,[f.min,f.min,1]]}}
-  for(let n=S.length-1;n>0;n--){const m=pack(S.slice(0,n),6);if(m)return[m,[f.min,S[n-1].min,n]]}return null}
-function codesFor(f){const k=f?[f.v,f.min,f.lead,f.got.length,of(f.v).length].join():'';if(k===shown)return;shown=k;const out=$('out'),[m,L]=f&&shareCodes(f)||[];
-  if(!m){$('share').hidden=true;out.replaceChildren();return}
-  $('share').hidden=false;
-  $('count').textContent=m.length>1?`these ${m.length} messages`:'this message';$('what').textContent=L[2]>1?`${info(f.v).name}, ${L[2]} times: ${day(L[0])}${hm(L[0])} to ${day(L[1])}${hm(L[1])}.`:`${info(f.v).name}, ${day(f.min)}${hm(f.min)}.`;
-  out.replaceChildren(...m.map((s,i)=>{const l=document.createElement('li'),p=document.createElement('p'),c=document.createElement('code'),b=document.createElement('button');p.textContent=m.length>1?`Piece ${i+1} of ${m.length}`:'One message';c.textContent=s;b.textContent='Copy';b.onclick=()=>copy(s,b);l.append(p,c,b);return l}))}
 // --- keeping maps
 const sort=()=>{all.sort((a,b)=>a.min-b.min);all=kinds().flatMap(v=>['','E','H'].flatMap(m=>all.filter(f=>f.v===v&&f.m===m).slice(-24)))};
-function save(){try{localStorage.setItem('wx4b',JSON.stringify({defs,all:all}))}catch(e){}}
-function load(){try{const j=JSON.parse(localStorage.getItem('wx4b')||'{}');defs=j.defs||{};all=(j.all||[]).filter(f=>!f.demo)}catch(e){all=[]}}
+function save(){try{localStorage.setItem('wx4c',JSON.stringify({defs,all:all}))}catch(e){}}
+function load(){try{const j=JSON.parse(localStorage.getItem('wx4c')||'{}');defs=j.defs||{};all=(j.all||[]).filter(f=>!f.demo)}catch(e){all=[]}}
 function add(text,quiet){const found=[...new Set(text.match(/WX\d\.[A-Za-z0-9_-]+/g)||[])],touched=new Set(),groups=new Map();let bad=0,old=0,learned='',newer=null,first=null;
   for(const s of found){if(!s.startsWith('WX4.')){old++;continue}const p=decode(s);if(!p){bad++;continue}
     if(p.define){if(!VARS[p.define]&&p.step>0){defs[p.define]={key:clean(p.key),name:p.name.slice(0,20),unit:p.unit.slice(0,8),step:p.step,auto:true};learned=p.name.slice(0,20)}continue}
@@ -141,11 +133,10 @@ function add(text,quiet){const found=[...new Set(text.match(/WX\d\.[A-Za-z0-9_-]
     p.idx.forEach((a,n)=>{const min=p.min+n*p.every,lead=p.lead===SEEN?SEEN:Math.min(254,p.lead+Math.floor(n*p.every/60));let f=all.find(q=>q.v===p.v&&q.min===min&&q.m===m);
       if(f&&(f.demo!==!!quiet||f.lead>lead)){all=all.filter(q=>q!==f);f=null}
       if(f&&f.lead<lead){newer=f;return}
-      if(!f){f={v:p.v,m,min,lead,every:p.every,demo:!!quiet,got:[],codes:[],span:[p.min,last,p.idx.length],L:{}};all.push(f)}
+      if(!f){f={v:p.v,m,min,lead,every:p.every,demo:!!quiet,got:[],L:{}};all.push(f)}
       if(n===p.idx.length-1&&p.move)f.move=p.move;const l=f.L[p.g]=f.L[p.g]||{has:Array(nx*ny).fill(0),idx:Array(nx*ny).fill(0)};if(p.dir&&!l.dir)l.dir=Array(nx*ny).fill(0);
       a.forEach((q,i)=>{const k=(y0+Math.floor(i/w))*nx+x0+i%w;l.idx[k]=q;l.has[k]=1;if(p.dir)l.dir[k]=p.dir[n][i]});
-      if(f.got.some(q=>q.set===set&&q.at.join()===key))again=true;else{f.got.push({set,g:p.g,total:p.total,at:p.at});f.codes.push(s)}
-      f.span=[Math.min(f.span[0],p.min),Math.max(f.span[1],last),Math.max(f.span[2],p.idx.length)];
+      if(f.got.some(q=>q.set===set&&q.at.join()===key))again=true;else{f.got.push({set,g:p.g,total:p.total,at:p.at})}
       touched.add(f);const G=groups.get(id)||{maps:new Set(),again,set,total:p.total,g:p.g,at:p.at};G.maps.add(f);groups.set(id,G);first=first||f})}
   if(!quiet)popped=new Set(touched);sort();if(touched.size||learned){stop();if(first&&!quiet)nwp=first.m||nwp;if(first&&!quiet&&![...touched].some(q=>q.v===layer))layer=first.v;tabs();pos=nowPos();
     if(!quiet&&touched.size){const S=steps(),mine=i=>S[i]&&touched.has(S[i][0])&&!S[i][1];if(!mine(pos)){const i=S.findIndex((_,i)=>mine(i));if(i>=0)pos=i}}const q=[...groups.values()][0],m=S0();if(!quiet&&q)Z=q.g===2||(q.g===0&&closeUp(m)&&m.got.every(p=>p.g===0))?closeUp(m)||[0,0,1]:[0,0,1];save();draw()}
@@ -159,7 +150,7 @@ function frameZoom(f){const c=closeUp(f),b=$('zoom');b.hidden=!c&&Z[2]===1&&!bot
   const n=Z[2]>2?10:Z[2]>1?20:50;$('km').style.width=n/KMX/W*Z[2]*100+'%';$('km').firstElementChild.textContent=n+' km'}
 function stop(){clearInterval(timer);timer=null;$('play').className='';$('play').setAttribute('aria-label','Play')}
 // --- live weather, when online
-const getJson=async u=>{const q=await fetch(u);if(!q.ok)throw Error(q.status);return q.json()},whole=({g,idx,dir,...f})=>({...f,m:modelOf(g),got:[],codes:[],L:{[g]:{has:Array(idx.length).fill(1),idx,...(dir?{dir}:{})}}});
+const getJson=async u=>{const q=await fetch(u);if(!q.ok)throw Error(q.status);return q.json()},whole=({g,idx,dir,...f})=>({...f,m:modelOf(g),got:[],L:{[g]:{has:Array(idx.length).fill(1),idx,...(dir?{dir}:{})}}});
 const iso=h=>new Date((Math.floor(now()/180)*180+h*60)*60000).toISOString().slice(0,16);
 // raw hourly values of exactly these model cells; nan and nearest switch off the service's elevation correction and land preference
 const CELLS=Array.from({length:72},(_,k)=>[49.25-Math.floor(k/12)/4,-125+k%12/4]);
@@ -173,7 +164,7 @@ async function getRadar(){const j=await getJson('https://api.rainviewer.com/publ
   const C=await Promise.all(P.map(async p=>{const q=await fetch(`${j.host}${p.path}/512/7/48.7/-123.6/2/0_0.png`);if(!q.ok)throw Error(q.status);const b=await createImageBitmap(await q.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.drawImage(b,0,0);return radarIdx(VARS[2],x.getImageData(0,0,512,512).data)}));
   const mv=motion(C[0],C[3],C[6],(P[6].time-P[3].time)/60)||undefined;return C.map((c,i)=>whole({v:2,min:P[i].time/60,every:10,lead:SEEN,g:0,idx:Array.from(c),move:mv}))}
 let busy=false;
-async function latest(){if(busy)return;busy=true;const M=$('msg'),B=$('live');B.disabled=true;B.textContent='Getting weather…';
+async function latest(){if(busy)return;busy=true;const M=$('msg'),B=$('live');$('more').open=false;scrollTo(0,0);M.textContent='Getting weather…';B.disabled=true;B.textContent='Getting weather…';
   const[a,b]=await Promise.allSettled([getForecast(),getRadar()]),ok=q=>q.status==='fulfilled'&&q.value.length,A=ok(a),R=ok(b);
   if(A||R){stop();all=all.filter(f=>!f.demo&&!(A&&VARS[f.v]?.source)&&!(R&&f.v===2)).concat(A?a.value:[],R?b.value:[]);sort();save();tabs();pos=nowPos();draw()}
   M.textContent=A&&R?'Latest weather loaded.':A?'Got the forecasts, but not the radar.':R?'Got the radar, but not the forecasts.':'No internet, so no new weather.';B.disabled=false;B.textContent='Get latest weather';busy=false}
@@ -194,10 +185,11 @@ $('code').addEventListener('paste',()=>setTimeout(()=>add($('code').value)));
 $('clear').onclick=()=>{stop();all=[];Z=[0,0,1];pos=0;save();draw();$('msg').textContent='';$('more').open=false;scrollTo(0,0)};
 $('saved').onclick=()=>{snap();$('msg').textContent='Example from December 28, 2026.';$('more').open=false;scrollTo(0,0)};
 $('try').onclick=()=>$('saved').click();
-$('live').onclick=latest;
+$('live').onclick=$('get').onclick=latest;
 try{layer=+localStorage.getItem('wx4map')||1}catch(e){}
-load();sort();const fresh=all.some(f=>f.v===2&&now()-f.min<20);tabs();pos=nowPos();draw();setInterval(()=>{if(!timer)draw()},60000);
-if(window===top){$('live').hidden=false;if(navigator.onLine&&!fresh)latest()}
+try{localStorage.removeItem('wx4b')}catch(e){}
+load();sort();tabs();pos=nowPos();draw();setInterval(()=>{if(!timer)draw()},60000);
+if(window===top)$('live').hidden=$('get').hidden=false;     // weather is only downloaded when asked for
 if(window===top&&'serviceWorker'in navigator&&location.protocol.startsWith('http')){const w=navigator.serviceWorker,had=w.controller;w.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
   // a new version has arrived: show it, unless something is being typed (saved maps are kept)
   let once=false;w.addEventListener('controllerchange',()=>{if(had&&!once&&!$('code').value){once=true;location.reload()}})}

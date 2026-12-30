@@ -19,7 +19,7 @@ button{cursor:pointer}.main{background:var(--cream);color:#14203a;border-color:v
 .pl{position:absolute;font:13px/1 Silk,monospace;color:#fff;background:#000c;padding:2px 3px 3px;white-space:nowrap}
 .dot{position:absolute;width:8px;height:8px;margin:-4px;background:#fff;border:2px solid #000}.dot.me{width:14px;height:14px;margin:-7px;background:#7fc4ff}
 .km{position:absolute;left:8px;bottom:8px;border:2px solid #000;background:#fff;height:7px}.km span{position:absolute;left:calc(100% + 6px);bottom:-6px;font:13px/1 Silk,monospace;background:#000c;padding:2px 3px;white-space:nowrap}
-.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.layers button{padding:8px 4px}.layers [aria-pressed=true]{background:var(--cream);color:#14203a;font-weight:600}[hidden]{display:none!important}
+.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.layers button{padding:8px 4px}.layers [aria-pressed=true]{background:var(--cream);color:#14203a;font-weight:600}[hidden]{display:none!important}#get{margin-top:10px}
 .frame{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.key{position:relative;width:56px;display:grid;grid-template:auto minmax(0,1fr)/14px 1fr;gap:4px 5px;font-size:13px;line-height:1}.key[hidden]{visibility:hidden}
 #unit{grid-column:1/-1;min-height:13px;white-space:nowrap;overflow:hidden}#ticks{position:relative}#ticks span{position:absolute;left:0;transform:translateY(50%);white-space:nowrap}#ticks .a{transform:none}#ticks .z{transform:translateY(100%)}
 #nodata i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:#212521;border:2px dotted var(--cream)}
@@ -65,14 +65,13 @@ button,select,textarea,summary,#hello button{font:15px/1.2 Silk,ui-monospace,mon
 <div class="when"><p id="clock"></p><span id="date"></span><p id="rel"></p></div>
 <div class="strip"><button id="play" aria-label="Play"></button><div id="blocks" role="group" aria-label="Times"></div></div>
 <div class="layers" id="tabs" role="group" aria-label="Map"></div>
-<div class="frame"><div class="map" id="map" tabindex="0" role="group" aria-label="Map. Tap a spot, or move it with the arrow keys, to read its weather."><canvas id="cv" width="384" height="288" role="img" aria-label="Rain and wind map of southern Vancouver Island"></canvas><b id="chip"></b><div id="hello" hidden>Paste a map code<br>to start<button id="try">Try an example</button></div><div class="km" id="km"><span>50 km</span></div></div>
+<div class="frame"><div class="map" id="map" tabindex="0" role="group" aria-label="Map. Tap a spot, or move it with the arrow keys, to read its weather."><canvas id="cv" width="384" height="288" role="img" aria-label="Rain and wind map of southern Vancouver Island"></canvas><b id="chip"></b><div id="hello" hidden>Paste a map code<br>to start<button id="try">Try an example</button><button id="get" type="button" hidden>Get latest weather</button></div><div class="km" id="km"><span>50 km</span></div></div>
 <div class="key"><div id="bar"></div><div id="ticks"></div></div></div>
 <p id="oldbar" hidden></p>
 <div class="under"><p id="hint" class="dim">Tap the map for a reading</p><button id="zoom" type="button" hidden>Zoom in</button></div><p id="src" class="dim"></p>
 <p id="nodata" class="dim"><i></i><span id="gap"></span></p>
 </section>
 <section id="side">
-<details id="share"><summary>Share this map with a friend</summary><div><p id="what"></p><p>For a friend with no internet. Send <span id="count"></span> in MeshCore. Each one fills in a piece of the map, in any order.</p><ul id="out"></ul></div></details>
 <details id="more"><summary>More</summary><div class="row" style="display:flex"><button id="live" hidden>Get latest weather</button><button id="saved">Load example</button><button id="clear">Clear maps</button></div></details>
 <p class="dim">Check marine forecasts before you go.</p>
 </section>
