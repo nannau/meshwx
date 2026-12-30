@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>MeshWX</title>
+<meta name="claude:search" content="MeshWX: weather maps over MeshCore. An off-grid pixel-art weather map of southern Vancouver Island and the Salish Sea. Paste short codes received over a LoRa mesh and each one fills in a piece of the map with the whole forecast: wind, rain, radar, temperature, cloud or pressure. Dark map with cream coastlines and coloured tiles. Also: mesh radar viewer, offline weather viewer, LoRa weather map, ECMWF and HRDPS viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1526"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MeshWX">
+<style>
+@font-face{font-family:Silk;src:url(data:font/woff2;base64,@@FONT@@)}
+:root{color-scheme:dark;--bg:#0b1526;--panel:#14233b;--line:#33486a;--ink:#f1ead6;--dim:#b3bfd0;--cream:#f4e8c4;--red:#ff8a75}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Silk,ui-monospace,monospace;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:14px 16px 40px;display:grid;gap:18px}
+h1,h2{font:400 26px/1.1 Silk,monospace;margin:0}h2{font-size:18px}p{margin:0}
+button,select,textarea{font:inherit;color:inherit;background:var(--panel);border:2px solid var(--line);border-radius:0;min-height:44px;padding:8px 14px}
+button{cursor:pointer}.main{background:var(--cream);color:#14203a;border-color:var(--cream);font-weight:600}
+:focus-visible{outline:3px solid #7fc4ff;outline-offset:2px}.dim{color:var(--dim);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main><style>#age{flex:1 0 100%;min-height:24px}header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}#age.old{color:var(--red);font-weight:600}.map{position:relative;border:2px solid var(--line);aspect-ratio:4/3;overflow:hidden}canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.pl{position:absolute;font:13px/1 Silk,monospace;color:#fff;background:#000c;padding:2px 3px 3px;white-space:nowrap}
+.dot{position:absolute;width:8px;height:8px;margin:-4px;background:#fff;border:2px solid #000}.dot.me{width:14px;height:14px;margin:-7px;background:#7fc4ff}
+.km{position:absolute;left:8px;bottom:8px;border:2px solid #000;background:#fff;height:7px}.km span{position:absolute;left:calc(100% + 6px);bottom:-6px;font:13px/1 Silk,monospace;background:#000c;padding:2px 3px;white-space:nowrap}
+.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.layers button{padding:8px 4px}.layers [aria-pressed=true]{background:var(--cream);color:#14203a;font-weight:600}[hidden]{display:none!important}
+.frame{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.key{position:relative;width:56px;display:grid;grid-template:auto minmax(0,1fr)/14px 1fr;gap:4px 5px;font-size:13px;line-height:1}.key[hidden]{visibility:hidden}
+#unit{grid-column:1/-1;min-height:13px;white-space:nowrap;overflow:hidden}#ticks{position:relative}#ticks span{position:absolute;left:0;transform:translateY(50%);white-space:nowrap}#ticks .a{transform:none}#ticks .z{transform:translateY(100%)}
+#nodata i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;background:#212521;border:2px dotted var(--cream)}
+.when{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.map~#src,#src{text-align:left!important;margin:0!important}.wx{color:#7fc4ff}#clock,#date,#rel{white-space:nowrap}#date{font:16px/1.2 Silk,monospace}#clock{font:20px/1.2 Silk,monospace}#src{flex:1 0 100%}#src:empty,#rel:empty,#fill:empty{display:none}
+#rel,#chip{font:14px/1 Silk,monospace;padding:5px 7px;background:#dfe9f5;color:#101c30}.isnow{background:#8fe0a0!important}.isold{background:#ff8a75!important}
+#chip{z-index:1;position:absolute;left:0;top:0}#chip:empty{display:none}#oldbar{margin-top:-12px;background:#ff8a75;color:#1b0d0a;font-size:15px;line-height:1.35;padding:8px 10px;font-weight:600}#bar.stale,.map.stale{border-color:#ff8a75!important}
+#hello{z-index:2;position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#0b1526e6;padding:16px;font:18px/1.5 Silk,monospace}
+.strip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start}#play{width:76px;padding:8px 4px}
+#blocks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,64px);gap:3px}
+#blocks button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;justify-items:stretch;min-height:66px;align-content:start;font-size:13px;line-height:1.2;text-align:center;color:var(--dim);white-space:nowrap}
+#blocks button:focus-visible{outline:3px solid #7fc4ff;outline-offset:1px}
+#blocks i{height:30px;border:2px solid var(--line);position:relative;padding:0;margin-bottom:4px}.under{display:flex;align-items:center;gap:12px}.under:not(:has(>:not([hidden]))){display:none}#zoom{margin-left:auto;min-height:40px;padding:4px 10px;font-size:14px}#blocks i u{min-width:6px;min-height:6px;position:absolute;border:1px solid var(--bg);background:var(--cream)}
+#blocks .past i u{background:#6d7480}#blocks .guess i{border-style:dashed}#blocks .guess i u{background:#7a6f55}#blocks .now i{border-color:#8fe0a0}#blocks .now{color:#8fe0a0}
+#blocks [aria-pressed=true] i{border-color:#fff;box-shadow:0 0 0 2px #7fc4ff}#blocks [aria-pressed=true]{color:#fff}
+@keyframes pop{0%{transform:scale(1.15)}100%{transform:none}}#blocks .new i{animation:pop .45s steps(4)}
+.layers button.stale{color:var(--dim);border-style:dashed}.layers button.stale[aria-pressed=true]{color:#14203a}.layers small{display:block;font-size:13px;line-height:1;color:#ff8a75}.layers [aria-pressed=true] small{color:#a02c17}
+section{display:grid;gap:12px;align-content:start}#code{width:100%;height:76px;resize:vertical;font:16px/1.4 ui-monospace,monospace}#msg{min-height:24px}#says{display:grid;gap:10px;font-size:20px;line-height:1.35}#says p:empty{display:none}#says b{display:block;font:400 14px/1.3 Silk,monospace;color:var(--cream)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.foot{grid-column:1/-1}.foot a{color:#9fd0ff}.tests{border-top:2px solid var(--line);padding-top:18px}#out{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));margin:0;padding:0;list-style:none}#out li{background:var(--panel);padding:12px;display:grid;gap:8px;grid-template-rows:auto 1fr auto}#out code{font:14px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}#out p{font-size:14px;color:var(--dim)}
+header{justify-content:flex-start}#age{flex:0 1 auto!important;min-height:0!important}#age:empty{display:none}
+.in{display:grid;gap:8px}.in form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0}#code{height:48px;min-height:48px;resize:none;padding:10px 12px}#msg:empty{display:none}#msg{min-height:0}
+#hello{pointer-events:none;gap:14px;justify-items:center}#hello button{pointer-events:auto;font:16px system-ui,sans-serif}
+#nodata{display:none}#nodata.on{display:block}#blocks button{min-height:62px}
+#says p{font-size:20px;line-height:1.35}#says b{display:block;font:400 15px/1.4 Silk,monospace;color:#7fc4ff}#says small{font-size:14px;color:var(--dim)}.map{cursor:crosshair;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}.dot.me{z-index:1;pointer-events:none}@keyframes ping{0%{transform:scale(2.6)}100%{transform:none}}.dot.me.hit{animation:ping .3s steps(4)}
+details{border:2px solid var(--line)}summary{cursor:pointer;padding:12px 14px;min-height:44px;font-weight:600}details>div{padding:0 14px 14px;display:grid;gap:12px}
+#out{grid-template-columns:minmax(0,1fr)}#out li{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;padding:8px 10px}#out p{display:none}#out code{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}header,.in,.foot{grid-column:1/-1}}
+
+/* compact pixel layout */
+.frame{gap:0!important}.key{width:54px!important;grid-template:minmax(0,1fr)/14px 1fr!important;gap:0 5px!important}#bar{height:100%!important;border:2px solid var(--line);border-left:0}#ticks small{display:block;font-size:12px;margin-top:3px}
+#pop{position:absolute;width:max-content;z-index:3;pointer-events:none;background:#0b1526;border:2px solid #7fc4ff;padding:4px 7px 5px;white-space:nowrap;line-height:1.15;display:grid;gap:1px}#pop b{font-weight:400;font-size:16px;color:#fff}#pop small{font-size:13px;color:#cfdcec}[hidden]{display:none!important}
+main{gap:10px;padding-top:10px}section{gap:8px}h1{font-size:18px}*{letter-spacing:0}
+button,select,textarea,summary,#hello button{font:15px/1.2 Silk,ui-monospace,monospace!important}#code{font-size:16px!important;height:44px;min-height:44px}#msg{font-size:13px}
+.when{flex-wrap:nowrap;gap:8px;min-height:24px}#clock{font-size:18px;white-space:nowrap}#rel{font-size:13px;padding:4px 6px;white-space:nowrap}#src{flex:0 1 auto;margin-left:auto;font-size:13px;text-align:right}
+.strip{gap:6px;grid-template-columns:32px minmax(0,1fr)}#play{width:32px;min-height:26px;height:26px;padding:0;display:grid;place-items:center;border-color:var(--cream)}
+#play::before{content:"";width:10px;height:12px;background:var(--cream);clip-path:polygon(0 0,34% 0,34% 17%,67% 17%,67% 34%,100% 34%,100% 66%,67% 66%,67% 83%,34% 83%,34% 100%,0 100%)}#play.on::before{width:10px;height:10px;clip-path:none}#play:disabled{opacity:.35}
+#blocks button{min-height:44px;font-size:12px!important}#blocks i{height:26px;margin-bottom:3px}
+.layers{display:flex;flex-wrap:wrap;gap:4px}.layers button{flex:0 0 auto;min-height:24px;padding:2px 6px;font-size:12px!important}.layers button.stale{color:#ff8a75}.layers button.stale[aria-pressed=true]{color:#a02c17}
+#chip{font-size:13px}#oldbar{font-size:13px;padding:5px 8px;font-weight:400;margin-top:-8px}.key,#ticks,#unit{font-size:13px}
+#says p{font-size:16px;line-height:1.4}#says b{font-size:16px}#says small,.dim{font-size:13px}summary{padding:8px 12px;min-height:40px;font-weight:400}details>div{padding:0 12px 12px}.main{font-weight:400}.layers [aria-pressed=true]{font-weight:400}
+</style>
+<header><h1>Mesh<span class="wx">WX</span></h1><p id="age"></p></header>
+<section class="in"><form id="form"><textarea id="code" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Map codes" placeholder="Paste a map code"></textarea><button id="paste" class="main">Paste</button></form><p id="msg" role="status"></p></section>
+<section id="view">
+<div class="when"><p id="clock"></p><span id="date"></span><p id="rel"></p></div>
+<div class="strip"><button id="play" aria-label="Play"></button><div id="blocks" role="group" aria-label="Times"></div></div>
+<div class="layers" id="tabs" role="group" aria-label="Map"></div>
+<div class="frame"><div class="map" id="map" tabindex="0" role="group" aria-label="Map. Tap a spot, or move it with the arrow keys, to read its weather."><canvas id="cv" width="384" height="288" role="img" aria-label="Rain and wind map of southern Vancouver Island"></canvas><b id="chip"></b><div id="hello" hidden>Paste a map code<br>to start<button id="try">Try an example</button></div><div class="km" id="km"><span>50 km</span></div></div>
+<div class="key"><div id="bar"></div><div id="ticks"></div></div></div>
+<p id="oldbar" hidden></p>
+<div class="under"><p id="hint" class="dim">Tap the map for a reading</p><button id="zoom" type="button" hidden>Zoom in</button></div><p id="src" class="dim"></p>
+<p id="nodata" class="dim"><i></i><span id="gap"></span></p>
+</section>
+<section id="side">
+<details id="share"><summary>Share this map with a friend</summary><div><p id="what"></p><p>For a friend with no internet. Send <span id="count"></span> in MeshCore. Each one fills in a piece of the map, in any order.</p><ul id="out"></ul></div></details>
+<details id="more"><summary>More</summary><div class="row" style="display:flex"><button id="live" hidden>Get latest weather</button><button id="saved">Load example</button><button id="clear">Clear maps</button></div></details>
+<p class="dim">Check marine forecasts before you go.</p>
+</section>
+<p class="dim foot">ECMWF open data and HRDPS, Environment and Climate Change Canada, via <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified). <a href="https://www.rainviewer.com/">Weather data by RainViewer</a>.</p>
+</main>

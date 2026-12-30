@@ -1,0 +1,1 @@
+{"name": "MeshWX: weather maps over MeshCore", "short_name": "MeshWX", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0b1526", "theme_color": "#0b1526", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

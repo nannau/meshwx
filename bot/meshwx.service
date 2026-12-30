@@ -1,0 +1,16 @@
+[Unit]
+Description=MeshWX weather bot
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+# Change "pi" on the next three lines if your user name is different
+User=pi
+WorkingDirectory=/home/pi/meshwx/bot
+ExecStart=/home/pi/meshwx/bot/venv/bin/python bot.py
+SupplementaryGroups=dialout
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target
